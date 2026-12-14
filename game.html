@@ -1,74 +1,115 @@
 <!DOCTYPE html>
 <html lang="en-us">
 <head>
-  <base href="https://cdn.jsdelivr.net/gh/FablesEnd1/survivor.io@main/">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
   <title>Survivor.io</title>
   <style>
     html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#000}
     #unity-canvas{display:block;width:100%;height:100%;background:#000}
-    #loading-text{position:fixed;z-index:5;top:16px;left:0;width:100%;text-align:center;color:#fff;font: bold 22px Arial,sans-serif;white-space:pre-wrap;padding:0 12px;box-sizing:border-box}
+    #loading-text{position:fixed;z-index:5;top:16px;left:0;width:100%;text-align:center;color:#fff;font:bold 22px Arial,sans-serif;white-space:pre-wrap;padding:0 12px;box-sizing:border-box}
   </style>
 </head>
 <body>
-  <div id="loading-text">LOADING... Starting Unity</div>
+  <div id="loading-text">LOADING... Preparing game files</div>
   <canvas id="unity-canvas"></canvas>
-  <script>
+  <script type="module">
+    const ROOT = "https://fablesend1.github.io/survivor.io/";
+    const BUILD = ROOT + "Build/";
     const loadingText = document.getElementById("loading-text");
     const canvas = document.getElementById("unity-canvas");
 
-    function showError(message) {
+    function status(message) { loadingText.textContent = message; }
+    function fail(error) {
+      const message = error && error.message ? error.message : String(error);
       loadingText.style.color = "#ff6b6b";
       loadingText.textContent = "GAME LOAD ERROR\n" + message;
-      console.error(message);
+      console.error(error);
     }
 
     function resizeCanvas() {
-      const height = window.innerHeight;
-      canvas.style.height = height + "px";
-      canvas.style.width = (height * 9 / 16) + "px";
+      const h = window.innerHeight;
+      canvas.style.height = h + "px";
+      canvas.style.width = (h * 9 / 16) + "px";
       canvas.style.margin = "0 auto";
     }
     window.addEventListener("resize", resizeCanvas);
     window.addEventListener("orientationchange", resizeCanvas);
     resizeCanvas();
 
-    window.addEventListener("error", event => {
-      if (event && event.message) showError(event.message);
-    });
-    window.addEventListener("unhandledrejection", event => {
-      const reason = event.reason;
-      showError(reason && reason.message ? reason.message : String(reason || "Unknown loading error"));
-    });
-
-    const loader = document.createElement("script");
-    loader.src = "Build/7a2dbded24d57e056180125b1583e7c4.loader.js";
-    loader.onload = async () => {
-      try {
-        if (typeof createUnityInstance !== "function") {
-          throw new Error("Unity loader downloaded but createUnityInstance is missing.");
-        }
-
-        await createUnityInstance(canvas, {
-          dataUrl: "Build/46b4b31a113ea8dea963ad56252333b5.data.br",
-          frameworkUrl: "Build/c38019a83ea4c8d041a01438387f1e7e.framework.js",
-          codeUrl: "Build/85546b86fc5c6deaf6ce95da9fa3aadd.wasm.br",
-          streamingAssetsUrl: "StreamingAssets",
-          companyName: "FablesEnd",
-          productName: "Survivor.io",
-          productVersion: "1.0"
-        }, progress => {
-          loadingText.textContent = "LOADING... " + Math.round(progress * 100) + "%";
-        });
-
-        loadingText.remove();
-      } catch (error) {
-        showError(error && error.message ? error.message : String(error));
+    async function fetchBytes(url, label) {
+      const response = await fetch(url, { cache: "no-store" });
+      if (!response.ok) throw new Error(label + " request failed: HTTP " + response.status + " (" + url + ")");
+      const total = Number(response.headers.get("content-length")) || 0;
+      if (!response.body) {
+        const buffer = await response.arrayBuffer();
+        status("DOWNLOADED " + label + " (" + (buffer.byteLength / 1048576).toFixed(1) + " MB)");
+        return new Uint8Array(buffer);
       }
-    };
-    loader.onerror = () => showError("Could not download the Unity loader: " + loader.src);
-    document.body.appendChild(loader);
+      const reader = response.body.getReader();
+      const chunks = [];
+      let loaded = 0;
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        chunks.push(part.value);
+        loaded += part.value.byteLength;
+        const suffix = total ? " / " + (total / 1048576).toFixed(1) + " MB" : " MB";
+        status("DOWNLOADING " + label + ": " + (loaded / 1048576).toFixed(1) + suffix);
+      }
+      const bytes = new Uint8Array(loaded);
+      let offset = 0;
+      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+      return bytes;
+    }
+
+    async function main() {
+      try {
+        status("LOADING... Starting Brotli decoder");
+        const decoderModule = await import("https://esm.sh/brotli-dec-wasm@2.3.2");
+        const brotli = await decoderModule.default;
+
+        status("LOADING... Downloading game data");
+        const compressedData = await fetchBytes(BUILD + "46b4b31a113ea8dea963ad56252333b5.data.br", "game data");
+        status("LOADING... Decompressing game data");
+        const dataBytes = brotli.decompress(compressedData);
+        const dataUrl = URL.createObjectURL(new Blob([dataBytes], { type: "application/octet-stream" }));
+
+        status("LOADING... Downloading WebAssembly");
+        const compressedWasm = await fetchBytes(BUILD + "85546b86fc5c6deaf6ce95da9fa3aadd.wasm.br", "WebAssembly");
+        status("LOADING... Decompressing WebAssembly");
+        const wasmBytes = brotli.decompress(compressedWasm);
+        const codeUrl = URL.createObjectURL(new Blob([wasmBytes], { type: "application/wasm" }));
+
+        status("LOADING... Downloading Unity loader");
+        const loader = document.createElement("script");
+        loader.src = BUILD + "7a2dbded24d57e056180125b1583e7c4.loader.js";
+        loader.onerror = () => fail(new Error("Could not load the Unity loader (check the Build folder)."));
+        loader.onload = async () => {
+          try {
+            if (typeof createUnityInstance !== "function") throw new Error("Unity loader did not define createUnityInstance.");
+            status("LOADING... Starting Unity");
+            await createUnityInstance(canvas, {
+              dataUrl,
+              frameworkUrl: BUILD + "c38019a83ea4c8d041a01438387f1e7e.framework.js",
+              codeUrl,
+              streamingAssetsUrl: "https://cdn.jsdelivr.net/gh/genizy/survivor@main/StreamingAssets",
+              companyName: "FablesEnd",
+              productName: "Survivor.io",
+              productVersion: "1.0"
+            }, progress => {
+              status("STARTING GAME... " + Math.round(progress * 100) + "%");
+            });
+            loadingText.remove();
+          } catch (error) { fail(error); }
+        };
+        document.body.appendChild(loader);
+      } catch (error) { fail(error); }
+    }
+
+    window.addEventListener("error", event => { if (event.message) fail(event.message); });
+    window.addEventListener("unhandledrejection", event => fail(event.reason));
+    main();
   </script>
 </body>
 </html>
