@@ -1,10 +1,19 @@
-<!doctype html><meta charset="utf-8"><title>Brotli module comparison</title><pre id="out">Testing...</pre><script type="module">
+<!doctype html><meta charset="utf-8"><title>Game data decode test</title><pre id="out">Downloading data file...</pre><script type="module">
 const out=document.getElementById("out");
-for (const spec of ["https://esm.sh/brotli-wasm@3.0.1","https://esm.sh/brotli-dec-wasm@2.3.2"]) {
- try {
-  const mod=await import(spec);
-  const api=await mod.default;
-  out.textContent += "\n"+spec+"\nimport OK; decompress="+typeof api.decompress+"; DecompressStream="+typeof api.DecompressStream;
- } catch(e) { out.textContent += "\n"+spec+"\nERROR: "+(e.stack||e.message||String(e)); }
-}
+function log(s){out.textContent+="\n"+s;}
+try{
+ const response=await fetch("https://fablesend1.github.io/survivor.io/Build/46b4b31a113ea8dea963ad56252333b5.data.br");
+ log("HTTP "+response.status+"; Content-Length="+response.headers.get("content-length")+"; Encoding="+response.headers.get("content-encoding"));
+ const compressed=new Uint8Array(await response.arrayBuffer());
+ log("Downloaded "+compressed.length+" bytes; first bytes="+Array.from(compressed.slice(0,12)).join(","));
+ for(const spec of ["https://esm.sh/brotli-wasm@3.0.1","https://esm.sh/brotli-dec-wasm@2.3.2"]){
+  try{
+   log("Importing "+spec);
+   const mod=await import(spec); const api=await mod.default;
+   log("Module ready; decompressing...");
+   const result=api.decompress(compressed);
+   log("SUCCESS "+spec+" -> "+result.length+" bytes; first="+Array.from(result.slice(0,16)).join(","));
+  }catch(e){log("FAIL "+spec+": "+(e.stack||e.message||String(e)));}
+ }
+}catch(e){log("FETCH ERROR: "+(e.stack||e.message||String(e)));}
 </script>
