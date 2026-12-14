@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>Asset check</title><pre id="out">Checking...</pre><script>
+const urls=[
+["Pages","https://fablesend1.github.io/survivor.io/Build/85546b86fc5c6deaf6ce95da9fa3aadd.wasm.br"],
+["Raw GitHub","https://raw.githubusercontent.com/FablesEnd1/survivor.io/main/Build/85546b86fc5c6deaf6ce95da9fa3aadd.wasm.br"],
+["jsDelivr","https://cdn.jsdelivr.net/gh/FablesEnd1/survivor.io@main/Build/85546b86fc5c6deaf6ce95da9fa3aadd.wasm.br"]
+];
+(async()=>{const out=document.getElementById("out");let lines=[];for(const [name,url] of urls){try{const r=await fetch(url,{headers:{Range:"bytes=0-0"}});lines.push(name+": HTTP "+r.status+" "+r.statusText);for(const h of ["content-type","content-encoding","content-length","content-range","access-control-allow-origin"])lines.push("  "+h+": "+(r.headers.get(h)||"(none)"));}catch(e){lines.push(name+": FETCH ERROR "+e.message)}}out.textContent=lines.join("\n")})();
+</script>
