@@ -65,20 +65,15 @@
 
     async function main() {
       try {
-        status("LOADING... Starting Brotli decoder");
-        const decoderModule = await import("https://esm.sh/brotli-dec-wasm@2.3.2");
-        const brotli = await decoderModule.default;
-
         status("LOADING... Downloading game data");
-        const compressedData = await fetchBytes(BUILD + "46b4b31a113ea8dea963ad56252333b5.data.br", "game data");
-        status("LOADING... Decompressing game data");
-        const dataBytes = brotli.decompress(compressedData);
+        const dataBytes = await fetchBytes(BUILD + "46b4b31a113ea8dea963ad56252333b5.data.br", "game data");
+        const dataHeader = new TextDecoder().decode(dataBytes.slice(0, 15));
+        if (!dataHeader.startsWith("UnityWebData")) throw new Error("Game data file is invalid or incomplete.");
         const dataUrl = URL.createObjectURL(new Blob([dataBytes], { type: "application/octet-stream" }));
 
         status("LOADING... Downloading WebAssembly");
-        const compressedWasm = await fetchBytes(BUILD + "85546b86fc5c6deaf6ce95da9fa3aadd.wasm.br", "WebAssembly");
-        status("LOADING... Decompressing WebAssembly");
-        const wasmBytes = brotli.decompress(compressedWasm);
+        const wasmBytes = await fetchBytes(BUILD + "85546b86fc5c6deaf6ce95da9fa3aadd.wasm.br", "WebAssembly");
+        if (wasmBytes[0] !== 0 || wasmBytes[1] !== 97 || wasmBytes[2] !== 115 || wasmBytes[3] !== 109) throw new Error("WebAssembly file is invalid or incomplete.");
         const codeUrl = URL.createObjectURL(new Blob([wasmBytes], { type: "application/wasm" }));
 
         status("LOADING... Downloading Unity loader");
