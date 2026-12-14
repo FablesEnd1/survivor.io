@@ -1,8 +1,10 @@
-<!doctype html><meta charset="utf-8"><title>Decoder check</title><pre id="out">Testing Brotli decoder module...</pre><script type="module">
+<!doctype html><meta charset="utf-8"><title>Brotli module comparison</title><pre id="out">Testing...</pre><script type="module">
 const out=document.getElementById("out");
-try {
-  const mod=await import("https://esm.sh/brotli-dec-wasm@2.3.2");
+for (const spec of ["https://esm.sh/brotli-wasm@3.0.1","https://esm.sh/brotli-dec-wasm@2.3.2"]) {
+ try {
+  const mod=await import(spec);
   const api=await mod.default;
-  out.textContent="Module import: OK\nDecompress function: "+typeof api.decompress+"\nDecompressStream: "+typeof api.DecompressStream;
-} catch(e) { out.textContent="MODULE ERROR: "+(e.stack||e.message||String(e)); }
+  out.textContent += "\n"+spec+"\nimport OK; decompress="+typeof api.decompress+"; DecompressStream="+typeof api.DecompressStream;
+ } catch(e) { out.textContent += "\n"+spec+"\nERROR: "+(e.stack||e.message||String(e)); }
+}
 </script>
