@@ -10,10 +10,11 @@
   </style>
 </head>
 <body>
-  <!-- The sandbox prevents the game from navigating the top-level browser page. -->
-  <iframe id="game" title="Survivor.io" src="./game.html"
-    sandbox="allow-scripts allow-pointer-lock allow-fullscreen allow-downloads"
-    allow="fullscreen; gamepad; autoplay"
+  <!-- The CDN-hosted game is cross-origin from this page. The sandbox blocks top-level navigation. -->
+  <iframe id="game" title="Survivor.io"
+    src="https://cdn.jsdelivr.net/gh/FablesEnd1/survivor.io@main/game.html"
+    sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-fullscreen allow-downloads"
+    allow="fullscreen; gamepad; autoplay; pointer-lock"
     referrerpolicy="no-referrer"></iframe>
 </body>
 </html>
