@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Decode test 2</title><pre id="out">Waiting for script...</pre><script type="module">
+const out=document.getElementById("out");
+function log(x){out.textContent+="\n"+x;}
+out.textContent="SCRIPT RUNNING";
+try{
+ const r=await fetch("https://fablesend1.github.io/survivor.io/Build/46b4b31a113ea8dea963ad56252333b5.data.br");
+ log("fetch status "+r.status+" length "+r.headers.get("content-length")+" encoding "+r.headers.get("content-encoding"));
+ const bytes=new Uint8Array(await r.arrayBuffer());
+ log("bytes "+bytes.length+" first "+Array.from(bytes.slice(0,12)).join(","));
+ const m=await import("https://esm.sh/brotli-wasm@3.0.1");
+ const api=await m.default;
+ log("brotli-wasm ready");
+ try { const d=api.decompress(bytes); log("DECODE OK "+d.length+" first "+Array.from(d.slice(0,16)).join(",")); }
+ catch(e){log("DECODE FAIL "+(e.stack||e.message||String(e)));}
+}catch(e){log("OUTER FAIL "+(e.stack||e.message||String(e)));}
+</script>
